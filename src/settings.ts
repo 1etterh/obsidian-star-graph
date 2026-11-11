@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: SyncDevSettings = {
 	dailyFolder: '',
 	dailyFormat: '',
 	addCreatedDate: true,
-	addDoneDate: false,
+	addDoneDate: true,
 	embedInDaily: true,
 };
 
@@ -105,7 +105,7 @@ export class SyncDevSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName('Add done date')
-			.setDesc('Append ✅ with the date when a task is checked.')
+			.setDesc('Append ✅ with today\'s date when a task is checked, including in notes. Unchecking removes it.')
 			.addToggle((toggle) =>
 				toggle.setValue(settings.addDoneDate).onChange(async (value) => {
 					settings.addDoneDate = value;
