@@ -89,6 +89,7 @@ export async function renderTaskRow(
 		text: task.dailyDate ?? task.path.replace(/\.md$/, ''),
 	});
 	source.addEventListener('click', () => handlers.open(task));
+	if (task.progress) renderProgress(meta, task.progress);
 	if (task.scheduled) meta.createSpan({ text: `⏳ ${task.scheduled}` });
 	if (task.due) {
 		const overdue =
@@ -99,4 +100,13 @@ export async function renderTaskRow(
 		});
 	}
 	if (task.completed) meta.createSpan({ text: `✅ ${task.completed}` });
+}
+
+/** Small bar plus "done/total" for a task with subtasks */
+function renderProgress(parent: HTMLElement, { done, total }: { done: number; total: number }): void {
+	const el = parent.createSpan({ cls: 'syncdev-progress' });
+	el.setAttr('aria-label', `${done} of ${total} subtasks done`);
+	const bar = el.createSpan({ cls: 'syncdev-progress-bar' });
+	bar.createSpan({ cls: 'syncdev-progress-fill' }).style.width = `${(done / total) * 100}%`;
+	el.createSpan({ text: `${done}/${total}` });
 }

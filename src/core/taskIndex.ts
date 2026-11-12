@@ -17,6 +17,30 @@ function inFolder(path: string, folder: string): boolean {
 	return f === '' || path === f || path.startsWith(`${f}/`);
 }
 
+/** Sets `progress` on tasks with subtasks: done / total of the leaf tasks under them */
+function addProgress(tasks: Task[]): void {
+	const children = childrenByLine(tasks);
+	const leaves = (task: Task): Task[] => {
+		const kids = children.get(task.line) ?? [];
+		return kids.length === 0 ? [task] : kids.flatMap(leaves);
+	};
+	for (const task of tasks) {
+		if (!children.has(task.line)) continue;
+		const all = leaves(task);
+		task.progress = { done: all.filter((t) => t.status === 'done').length, total: all.length };
+	}
+}
+
+/** Direct subtasks of each task, keyed by the parent's line */
+export function childrenByLine(tasks: Task[]): Map<number, Task[]> {
+	const children = new Map<number, Task[]>();
+	for (const task of tasks) {
+		if (task.parentLine === undefined) continue;
+		children.set(task.parentLine, [...(children.get(task.parentLine) ?? []), task]);
+	}
+	return children;
+}
+
 /**
  * Keeps an in-memory list of tasks per file.
  * Emits 'updated' (debounced) whenever the set of tasks changes.
@@ -118,6 +142,19 @@ export class TaskIndex extends Events {
 			tagsByLine.set(at, [...(tagsByLine.get(at) ?? []), t.tag.slice(1).toLowerCase()]);
 		}
 
+		const items = new Map((cache.listItems ?? []).map((i) => [i.position.start.line, i]));
+		/** Nearest ancestor list item that is a task; plain bullets in between are skipped */
+		const parentTask = (line: number): number | undefined => {
+			let at = items.get(line)?.parent ?? -1;
+			while (at >= 0) {
+				const item = items.get(at);
+				if (!item) return undefined;
+				if (item.task !== undefined) return at;
+				at = item.parent;
+			}
+			return undefined;
+		};
+
 		for (const item of cache.listItems ?? []) {
 			if (item.task === undefined) continue;
 			const line = item.position.start.line;
@@ -132,10 +169,12 @@ export class TaskIndex extends Events {
 				raw,
 				tags: tagsByLine.get(line) ?? [],
 				dailyDate,
+				parentLine: parentTask(line),
 				fileCtime: file.stat.ctime,
 			});
 		}
 
+		addProgress(tasks);
 		return tasks;
 	}
 }

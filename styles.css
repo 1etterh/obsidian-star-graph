@@ -321,6 +321,26 @@
 	color: var(--text-accent);
 }
 
+.syncdev-progress {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-2-2);
+}
+
+.syncdev-progress-bar {
+	width: 40px;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--background-modifier-border);
+	overflow: hidden;
+}
+
+.syncdev-progress-fill {
+	display: block;
+	height: 100%;
+	background: var(--interactive-accent);
+}
+
 .syncdev-overdue {
 	color: var(--text-error);
 }

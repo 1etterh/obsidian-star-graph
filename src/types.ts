@@ -23,6 +23,10 @@ export interface Task {
 	blockId?: string;
 	/** Date of the daily note this task lives in, if any */
 	dailyDate?: string;
+	/** Line of the nearest task above this one in a nested list */
+	parentLine?: number;
+	/** Done / total of the leaf tasks nested under this one; absent without subtasks */
+	progress?: { done: number; total: number };
 	/** Fallback sort key: file creation time (ms) */
 	fileCtime: number;
 }

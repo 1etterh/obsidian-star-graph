@@ -1,6 +1,6 @@
 import { debounce, Plugin } from 'obsidian';
 import { CreatedStamper } from './core/createdStamper';
-import { DoneStamper } from './core/doneStamper';
+import { StatusSync } from './core/statusSync';
 import { TaskIndex } from './core/taskIndex';
 import { registerIcons, SYNCDEV_ICON } from './icon';
 import { TaskWriter } from './core/taskWriter';
@@ -13,7 +13,7 @@ export default class SyncDevPlugin extends Plugin {
 	index!: TaskIndex;
 	writer!: TaskWriter;
 	stamper!: CreatedStamper;
-	doneStamper!: DoneStamper;
+	statusSync!: StatusSync;
 
 	// Folder settings change the index scope, so rebuild once typing settles
 	private rebuildSoon = debounce(() => void this.index.rebuild(), 500, true);
@@ -23,7 +23,7 @@ export default class SyncDevPlugin extends Plugin {
 		this.index = new TaskIndex(this.app, () => this.settings);
 		this.writer = new TaskWriter(this.app, () => this.settings);
 		this.stamper = new CreatedStamper(this.app, this.index, this.writer, () => this.settings);
-		this.doneStamper = new DoneStamper(this.app, () => this.settings);
+		this.statusSync = new StatusSync(this.app, () => this.settings);
 
 		registerIcons();
 		this.registerView(
@@ -67,7 +67,7 @@ export default class SyncDevPlugin extends Plugin {
 			this.registerEvent(
 				this.index.onFileEdited((file, before, after) => {
 					this.stamper.onFileEdited(file, before, after);
-					this.doneStamper.onFileEdited(file, before, after);
+					this.statusSync.onFileEdited(file, before, after);
 				}),
 			);
 			// Leaving a note may free tasks that waited while their line was being edited
