@@ -6,6 +6,7 @@ import { registerIcons, SYNCDEV_ICON } from './icon';
 import { TaskWriter } from './core/taskWriter';
 import { DEFAULT_SETTINGS, SyncDevSettings, SyncDevSettingTab } from './settings';
 import { PromptModal } from './views/promptModal';
+import { CALENDAR_SIDEBAR_VIEW_TYPE, CalendarSidebarView } from './views/calendarSidebarView';
 import { SYNCDEV_VIEW_TYPE, SyncDevTab, SyncDevView } from './views/syncdevView';
 
 export default class SyncDevPlugin extends Plugin {
@@ -30,6 +31,10 @@ export default class SyncDevPlugin extends Plugin {
 			SYNCDEV_VIEW_TYPE,
 			(leaf) => new SyncDevView(leaf, this),
 		);
+		this.registerView(
+			CALENDAR_SIDEBAR_VIEW_TYPE,
+			(leaf) => new CalendarSidebarView(leaf, this),
+		);
 
 		this.addRibbonIcon(SYNCDEV_ICON, 'Open SyncDev', () => {
 			void this.openSyncDev();
@@ -45,6 +50,11 @@ export default class SyncDevPlugin extends Plugin {
 			id: 'open-calendar',
 			name: 'Open calendar',
 			callback: () => void this.openSyncDev('calendar'),
+		});
+		this.addCommand({
+			id: 'open-calendar-sidebar',
+			name: 'Open calendar in sidebar',
+			callback: () => void this.openCalendarSidebar(),
 		});
 		this.addCommand({
 			id: 'add-task-today',
@@ -109,6 +119,31 @@ export default class SyncDevPlugin extends Plugin {
 			});
 		}
 		await workspace.revealLeaf(leaf);
+	}
+
+	/** Opens the calendar in the right sidebar, reusing one if already there */
+	async openCalendarSidebar(): Promise<void> {
+		const { workspace } = this.app;
+		let leaf = workspace.getLeavesOfType(CALENDAR_SIDEBAR_VIEW_TYPE)[0];
+		if (!leaf) {
+			const right = workspace.getRightLeaf(false);
+			if (!right) return;
+			await right.setViewState({ type: CALENDAR_SIDEBAR_VIEW_TYPE, active: true });
+			leaf = right;
+		}
+		await workspace.revealLeaf(leaf);
+	}
+
+	/** Redraws every open SyncDev view after a shared filter change */
+	refreshViews(): void {
+		for (const type of [SYNCDEV_VIEW_TYPE, CALENDAR_SIDEBAR_VIEW_TYPE]) {
+			for (const leaf of this.app.workspace.getLeavesOfType(type)) {
+				const view = leaf.view;
+				if (view instanceof SyncDevView || view instanceof CalendarSidebarView) {
+					view.refresh();
+				}
+			}
+		}
 	}
 
 	async loadSettings() {

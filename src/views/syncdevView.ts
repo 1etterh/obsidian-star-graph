@@ -136,6 +136,11 @@ export class SyncDevView extends ItemView {
 	/** Filter controls are remembered; saveData skips the index rebuild saveSettings does */
 	private saveAndRefresh(): void {
 		void this.plugin.saveData(this.plugin.settings);
+		// The sidebar calendar shares the filter
+		this.plugin.refreshViews();
+	}
+
+	refresh(): void {
 		this.panel?.refresh();
 	}
 

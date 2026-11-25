@@ -143,6 +143,11 @@ export class CalendarPanel extends Component {
 			if (done > 0) {
 				counts.createSpan({ cls: 'syncdev-badge is-done', text: `✓${done}` });
 			}
+			// Narrow layouts shrink badges to dots, so keep the numbers in the tooltip
+			if (tasks.length > 0) {
+				const parts = [open > 0 ? `${open} open` : '', done > 0 ? `${done} done` : ''];
+				cell.setAttr('aria-label', parts.filter(Boolean).join(', '));
+			}
 
 			cell.dataset.date = date;
 			cell.addEventListener('click', (evt) => this.onCellClick(evt, date));

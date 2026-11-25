@@ -474,3 +474,60 @@
 .syncdev-day-header h3 {
 	margin: 0;
 }
+
+/* Narrow calendar: right sidebar, or a thin main-area tab */
+.syncdev-calendar {
+	container-type: inline-size;
+}
+
+.syncdev-sidebar .syncdev-calendar {
+	padding: var(--size-4-2);
+	gap: var(--size-4-3);
+}
+
+@container (max-width: 420px) {
+	.syncdev-calendar-header .syncdev-title {
+		font-size: var(--font-ui-medium);
+	}
+
+	.syncdev-calendar-grid {
+		gap: var(--size-2-1);
+	}
+
+	.syncdev-cell {
+		align-items: center;
+		gap: var(--size-2-1);
+		min-height: 36px;
+		padding: var(--size-2-2) 0;
+	}
+
+	.syncdev-cell-day {
+		align-self: center;
+	}
+
+	.syncdev-cell-counts {
+		justify-content: center;
+		flex-wrap: nowrap;
+	}
+
+	/* Counts become dots; the numbers stay in the cell tooltip */
+	.syncdev-badge {
+		width: 6px;
+		height: 6px;
+		padding: 0;
+		border-radius: 50%;
+		font-size: 0;
+	}
+
+	.syncdev-badge.is-done {
+		background-color: var(--text-faint);
+	}
+
+	.syncdev-day-header {
+		flex-wrap: wrap;
+	}
+
+	.syncdev-day-header h3 {
+		font-size: var(--font-ui-medium);
+	}
+}
