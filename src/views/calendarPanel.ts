@@ -1,4 +1,4 @@
-import { Component, moment, setIcon } from 'obsidian';
+import { Component, Keymap, moment, PaneType, setIcon } from 'obsidian';
 import { DATE_FORMAT, getDailyNoteConfig, getOrCreateDailyNote } from '../core/dailyNotes';
 import { filterTasks } from '../core/scope';
 import { sortTasks } from '../core/sort';
@@ -103,6 +103,10 @@ export class CalendarPanel extends Component {
 		const groups = this.groupByDate();
 		this.titleEl.setText(this.month.format('MMMM YYYY'));
 		this.renderGrid(groups);
+		await this.renderDay(groups);
+	}
+
+	private async renderDay(groups: Map<string, Task[]>): Promise<void> {
 		const date = moment(this.selected, DATE_FORMAT);
 		this.dayTitleEl.setText(date.format('dddd, MMMM D'));
 		this.addInput.placeholder = `Add a task to ${this.selected}…`;
@@ -140,16 +144,37 @@ export class CalendarPanel extends Component {
 				counts.createSpan({ cls: 'syncdev-badge is-done', text: `✓${done}` });
 			}
 
-			cell.addEventListener('click', () => {
-				this.selected = date;
-				// Picking a day from a neighbouring month moves the calendar there
-				const picked = moment(date, DATE_FORMAT);
-				if (!picked.isSame(this.month, 'month')) {
-					this.month = picked.startOf('month');
-				}
-				void this.render();
-			});
+			cell.dataset.date = date;
+			cell.addEventListener('click', (evt) => this.onCellClick(evt, date));
+			// Second click of a double click lands on the same cell (selection keeps the grid)
+			cell.addEventListener('dblclick', () => void this.openDailyNote(date, 'tab'));
 		}
+	}
+
+	/** Click selects the day, Cmd/Ctrl+click opens its daily note */
+	private onCellClick(evt: MouseEvent, date: string): void {
+		const mod = Keymap.isModEvent(evt);
+		if (mod) {
+			void this.openDailyNote(date, mod);
+		}
+		this.select(date);
+	}
+
+	private select(date: string): void {
+		if (date === this.selected) return;
+		this.selected = date;
+		const picked = moment(date, DATE_FORMAT);
+		if (!picked.isSame(this.month, 'month')) {
+			// Picking a day from a neighbouring month moves the calendar there
+			this.month = picked.startOf('month');
+			void this.render();
+			return;
+		}
+		// Same month: keep the grid so a following click can become a double click
+		this.gridEl.querySelectorAll<HTMLElement>('.syncdev-cell').forEach((cell) => {
+			cell.toggleClass('is-selected', cell.dataset.date === date);
+		});
+		void this.renderDay(this.groupByDate());
 	}
 
 	private renderDayPanel(panel: HTMLElement): void {
@@ -161,7 +186,7 @@ export class CalendarPanel extends Component {
 		});
 		openNote.addEventListener(
 			'click',
-			() => void this.openDailyNote(moment(this.selected, DATE_FORMAT)),
+			(evt) => void this.openDailyNote(this.selected, Keymap.isModEvent(evt) || 'tab'),
 		);
 
 		// Outside the re-rendered list, so focus survives the render after adding
@@ -205,13 +230,13 @@ export class CalendarPanel extends Component {
 		this.dayComponent = component;
 	}
 
-	private async openDailyNote(date: moment.Moment): Promise<void> {
+	private async openDailyNote(date: string, pane: PaneType | true): Promise<void> {
 		const file = await getOrCreateDailyNote(
 			this.plugin.app,
 			getDailyNoteConfig(this.plugin.app, this.plugin.settings),
-			date,
+			moment(date, DATE_FORMAT),
 		);
-		await this.plugin.app.workspace.getLeaf('tab').openFile(file);
+		await this.plugin.app.workspace.getLeaf(pane).openFile(file);
 	}
 
 	private rowHandlers: TaskRowHandlers = {
