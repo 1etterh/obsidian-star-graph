@@ -481,7 +481,7 @@
 }
 
 .syncdev-sidebar .syncdev-calendar {
-	padding: var(--size-4-2);
+	padding: 1rem;
 	gap: var(--size-4-3);
 }
 
