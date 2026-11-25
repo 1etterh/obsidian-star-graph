@@ -31,7 +31,10 @@ export class CalendarSidebarView extends ItemView {
 	async onOpen(): Promise<void> {
 		this.contentEl.empty();
 		this.contentEl.addClass('syncdev-view', 'syncdev-sidebar');
-		this.panel = this.addChild(new CalendarPanel(this.plugin, this.contentEl));
+		// Same scrolling block wrapper as the main view. As a direct flex child the calendar
+		// shrinks to its content, which container-type: inline-size treats as zero width
+		const panelEl = this.contentEl.createDiv({ cls: 'syncdev-panel' });
+		this.panel = this.addChild(new CalendarPanel(this.plugin, panelEl));
 	}
 
 	refresh(): void {
