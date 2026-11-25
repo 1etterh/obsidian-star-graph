@@ -412,9 +412,10 @@
 	opacity: 0.45;
 }
 
+/* Today: accent text only, no fill behind the number */
 .syncdev-cell.is-today .syncdev-cell-day {
-	color: var(--text-on-accent);
-	background-color: var(--interactive-accent);
+	color: var(--text-accent);
+	font-weight: var(--font-semibold);
 }
 
 /* No cell borders, so the selected day gets a ring of its own */
