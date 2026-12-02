@@ -20,6 +20,7 @@ export default class SyncDevPlugin extends Plugin {
 
 	// Folder settings change the index scope, so rebuild once typing settles
 	private rebuildSoon = debounce(() => void this.index.rebuild(), 500, true);
+	private sweepEmbedsSoon = debounce(() => this.embedCleaner.sweep(), 1000, true);
 
 	async onload() {
 		await this.loadSettings();
@@ -90,6 +91,11 @@ export default class SyncDevPlugin extends Plugin {
 
 		this.app.workspace.onLayoutReady(() => {
 			void this.index.rebuild();
+			// Once now, and again whenever Obsidian finishes re-indexing changed notes
+			this.sweepEmbedsSoon();
+			this.registerEvent(
+				this.app.metadataCache.on('resolved', () => this.sweepEmbedsSoon()),
+			);
 			this.registerEvent(
 				this.index.onFileEdited((file, before, after) => {
 					this.stamper.onFileEdited(file, before, after);

@@ -79,6 +79,14 @@ export class EmbedCleaner {
 		return this.enqueue(() => this.fix());
 	}
 
+	/**
+	 * Same, when enabled: catches what the edit events miss, such as notes moved or
+	 * deleted outside Obsidian or while the plugin was not running
+	 */
+	sweep(): void {
+		if (this.getSettings().embedInDaily) void this.fixAll();
+	}
+
 	private enqueue<T>(job: () => Promise<T>): Promise<T> {
 		const run = this.queue.then(job);
 		this.queue = run.catch((e) => console.error('SyncDev: fixing embeds failed', e));
@@ -109,6 +117,8 @@ export class EmbedCleaner {
 					if (!cache || hasBlock(cache, id)) continue;
 				}
 				const owner = this.ownerOf(id, gonePath);
+				// The task may sit in a note not indexed yet; a later run settles it
+				if (!owner && !this.allIndexed()) continue;
 				const next = owner
 					? `!${fileManager.generateMarkdownLink(owner, daily.path, `#^${id}`)}`
 					: null;
@@ -167,6 +177,12 @@ export class EmbedCleaner {
 				return lines.join('\n');
 			});
 		}
+	}
+
+	private allIndexed(): boolean {
+		return this.app.vault
+			.getMarkdownFiles()
+			.every((file) => this.app.metadataCache.getFileCache(file) !== null);
 	}
 
 	/** The note that holds the block now, if the task was moved rather than deleted */
