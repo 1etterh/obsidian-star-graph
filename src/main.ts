@@ -1,5 +1,6 @@
-import { debounce, Plugin } from 'obsidian';
+import { debounce, Notice, Plugin } from 'obsidian';
 import { CreatedStamper } from './core/createdStamper';
+import { EmbedCleaner } from './core/embedCleaner';
 import { StatusSync } from './core/statusSync';
 import { TaskIndex } from './core/taskIndex';
 import { registerIcons, SYNCDEV_ICON } from './icon';
@@ -15,6 +16,7 @@ export default class SyncDevPlugin extends Plugin {
 	writer!: TaskWriter;
 	stamper!: CreatedStamper;
 	statusSync!: StatusSync;
+	embedCleaner!: EmbedCleaner;
 
 	// Folder settings change the index scope, so rebuild once typing settles
 	private rebuildSoon = debounce(() => void this.index.rebuild(), 500, true);
@@ -25,6 +27,7 @@ export default class SyncDevPlugin extends Plugin {
 		this.writer = new TaskWriter(this.app, () => this.settings);
 		this.stamper = new CreatedStamper(this.app, this.index, this.writer, () => this.settings);
 		this.statusSync = new StatusSync(this.app, () => this.settings);
+		this.embedCleaner = new EmbedCleaner(this.app, () => this.settings);
 
 		registerIcons();
 		this.registerView(
@@ -70,6 +73,19 @@ export default class SyncDevPlugin extends Plugin {
 			},
 		});
 
+		this.addCommand({
+			id: 'fix-broken-embeds',
+			name: 'Fix broken task embeds in daily notes',
+			callback: async () => {
+				const { removed, repointed } = await this.embedCleaner.fixAll();
+				new Notice(
+					removed + repointed === 0
+						? 'No broken task embeds.'
+						: `Task embeds: ${repointed} repointed, ${removed} removed.`,
+				);
+			},
+		});
+
 		this.addSettingTab(new SyncDevSettingTab(this.app, this));
 
 		this.app.workspace.onLayoutReady(() => {
@@ -78,6 +94,7 @@ export default class SyncDevPlugin extends Plugin {
 				this.index.onFileEdited((file, before, after) => {
 					this.stamper.onFileEdited(file, before, after);
 					this.statusSync.onFileEdited(file, before, after);
+					this.embedCleaner.onFileEdited(file, before, after);
 				}),
 			);
 			// Leaving a note may free tasks that waited while their line was being edited
@@ -90,7 +107,10 @@ export default class SyncDevPlugin extends Plugin {
 				),
 			);
 			this.registerEvent(
-				this.app.vault.on('delete', (file) => this.index.onDeleted(file)),
+				this.app.vault.on('delete', (file) => {
+					this.embedCleaner.onFileDeleted(file.path, this.index.tasksOf(file.path));
+					this.index.onDeleted(file);
+				}),
 			);
 			this.registerEvent(
 				this.app.vault.on(
