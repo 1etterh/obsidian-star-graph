@@ -20,9 +20,13 @@ export function parseScopeFilter(value: string): ScopeFilter {
 	return filter;
 }
 
-/** A folder covers its subfolders and a tag its nested tags (#work → #work/syncdev) */
+/**
+ * A folder covers its subfolders and a tag its nested tags (#work → #work/syncdev).
+ * Daily-note tasks always pass, since the daily note is where tasks are written.
+ */
 export function matchesScope(task: Task, filter: ScopeFilter): boolean {
 	if (filter.folders.length === 0 && filter.tags.length === 0) return true;
+	if (task.dailyDate) return true;
 	return (
 		filter.folders.some((f) => task.path.startsWith(`${f}/`)) ||
 		filter.tags.some((f) => task.tags.some((t) => t === f || t.startsWith(`${f}/`)))
