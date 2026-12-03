@@ -5,7 +5,7 @@ import { sortTasks } from '../core/sort';
 import type SyncDevPlugin from '../main';
 import type { Task } from '../types';
 import { createTaskComposer } from './taskComposer';
-import { openTask, renderTaskRow, TaskRowHandlers } from './taskRow';
+import { openInExistingTab, openTask, renderTaskRow, TaskRowHandlers } from './taskRow';
 
 // Six weeks always fit any month and keep the grid height stable
 const GRID_DAYS = 42;
@@ -241,7 +241,9 @@ export class CalendarPanel extends Component {
 			getDailyNoteConfig(this.plugin.app, this.plugin.settings),
 			moment(date, DATE_FORMAT),
 		);
-		await this.plugin.app.workspace.getLeaf(pane).openFile(file);
+		// A plain open reuses the tab already showing the note; split or window is honoured
+		if (pane === 'tab' || pane === true) await openInExistingTab(this.plugin.app, file);
+		else await this.plugin.app.workspace.getLeaf(pane).openFile(file);
 	}
 
 	private rowHandlers: TaskRowHandlers = {

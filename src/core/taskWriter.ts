@@ -62,6 +62,22 @@ export class TaskWriter {
 		await this.appendToDaily(lines, moment(), daily);
 	}
 
+	/**
+	 * Embeds blocks of `source` back in the daily note they were moved out of, each at
+	 * the line its task left (lines of the note before the move, so top down restores them)
+	 */
+	async embedAt(source: TFile, daily: TFile, embeds: { id: string; line: number }[]): Promise<void> {
+		await this.app.vault.process(daily, (data) => {
+			const lines = data === '' ? [] : data.split('\n');
+			for (const { id, line } of [...embeds].sort((a, b) => a.line - b.line)) {
+				const link = `!${this.app.fileManager.generateMarkdownLink(source, daily.path, `#^${id}`)}`;
+				const end = lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
+				lines.splice(Math.min(line, Math.max(end, 0)), 0, link);
+			}
+			return lines.join('\n');
+		});
+	}
+
 	private dailyNote(date: moment.Moment): Promise<TFile> {
 		return getOrCreateDailyNote(this.app, getDailyNoteConfig(this.app, this.getSettings()), date);
 	}

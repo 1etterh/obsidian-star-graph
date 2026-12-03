@@ -7,15 +7,55 @@ import { withBlockId, withCreated } from './parser';
 import type { TaskIndex } from './taskIndex';
 import type { TaskWriter } from './taskWriter';
 
+/** How long a cut and its paste may be apart and still count as one move */
+const MOVE_WINDOW_MS = 10 * 60 * 1000;
+
+interface LeftDaily {
+	daily: string;
+	/** Daily note date, used as ➕ when the task had none */
+	date: string;
+	/** Line the task had in the daily note, where its embed goes back */
+	line: number;
+	at: number;
+}
+
+interface Arrived {
+	path: string;
+	at: number;
+}
+
+interface Ready {
+	task: Task;
+	move?: LeftDaily;
+}
+
+function push<T>(map: Map<string, T[]>, key: string, value: T): void {
+	map.set(key, [...(map.get(key) ?? []), value]);
+}
+
+/** Drops entries older than the move window, then returns what is left for `key` */
+function fresh<T extends { at: number }>(map: Map<string, T[]>, key: string): T[] {
+	const now = Date.now();
+	const list = (map.get(key) ?? []).filter((e) => now - e.at < MOVE_WINDOW_MS);
+	if (list.length > 0) map.set(key, list);
+	else map.delete(key);
+	return list;
+}
+
 /**
  * Handles tasks newly typed into notes in scope: adds ➕ today and, outside daily notes,
  * embeds the task's block in today's daily note. A task on the line being edited waits
  * until the cursor leaves it (next edit of the note, or switching panes), so nothing
- * lands in the middle of typing. A task with ➕ counts as already handled.
+ * lands in the middle of typing. A task with ➕ counts as already handled, unless it was
+ * moved out of a daily note: then it is embedded back in that daily note, where it was.
  */
 export class CreatedStamper {
 	/** Texts of new tasks still waiting, per file */
 	private pending = new Map<string, Set<string>>();
+	/** Tasks that just left a daily note (cut, to be pasted elsewhere), by text */
+	private leftDaily = new Map<string, LeftDaily[]>();
+	/** Tasks with ➕ that just appeared outside daily notes (pasted before the cut), by text */
+	private arrived = new Map<string, Arrived[]>();
 
 	constructor(
 		private app: App,
@@ -57,7 +97,37 @@ export class CreatedStamper {
 			const old = editedFrom.get(t.line);
 			if (!old || waiting.has(old.text)) candidates.push(t);
 		}
+		// Old tasks neither kept nor edited in place left the note
+		const unpairedLines = new Set(unpaired.map((t) => t.line));
+		const left = [...byText.values()].flat().filter((t) => !unpairedLines.has(t.line));
+		this.trackLeftDaily(file, left);
 		void this.handle(file, candidates);
+	}
+
+	/**
+	 * Remembers tasks that left a daily note, so pasting them into another note embeds
+	 * them back there. If the paste came first, the pasted task is handled now.
+	 */
+	private trackLeftDaily(file: TFile, left: Task[]): void {
+		const settings = this.getSettings();
+		if (!settings.embedInDaily || left.length === 0) return;
+		const date = dailyDateOf(file, getDailyNoteConfig(this.app, settings));
+		if (!date) return;
+		const pastedFirst = new Map<string, Task[]>();
+		for (const task of left) {
+			if (task.blockId) continue;
+			push(this.leftDaily, task.text, { daily: file.path, date, line: task.line, at: Date.now() });
+			const arrived = fresh(this.arrived, task.text).shift();
+			if (!arrived) continue;
+			const target = this.index
+				.tasksOf(arrived.path)
+				.find((t) => t.text === task.text && !t.blockId);
+			if (target) push(pastedFirst, arrived.path, target);
+		}
+		for (const [path, tasks] of pastedFirst) {
+			const target = this.app.vault.getFileByPath(path);
+			if (target) void this.handle(target, tasks);
+		}
 	}
 
 	/** Retries waiting tasks, e.g. after the cursor may have left them */
@@ -78,63 +148,84 @@ export class CreatedStamper {
 
 	private async handle(file: TFile, candidates: Task[]): Promise<void> {
 		const settings = this.getSettings();
-		const date = moment().format(DATE_FORMAT);
-		const embed =
-			settings.embedInDaily &&
-			!dailyDateOf(file, getDailyNoteConfig(this.app, settings));
+		const today = moment().format(DATE_FORMAT);
+		const isDaily = !!dailyDateOf(file, getDailyNoteConfig(this.app, settings));
+		const embed = settings.embedInDaily && !isDaily;
 		const editors = this.editorsOf(file);
 		const waiting = new Set<string>();
-		const ready: Task[] = [];
+		const ready: Ready[] = [];
 		for (const task of candidates) {
-			if (task.created) continue;
+			const canMove = embed && !task.blockId;
+			const moved = canMove ? fresh(this.leftDaily, task.text).length > 0 : false;
+			if (task.created && !moved) {
+				if (canMove) push(this.arrived, task.text, { path: file.path, at: Date.now() });
+				continue;
+			}
 			const editing = editors.some((e) => e.hasFocus() && e.getCursor().line === task.line);
 			// An empty task is still being written
 			if (editing || !task.text) waiting.add(task.text);
-			else ready.push(task);
+			// Taken only now, so a task still being edited keeps its move for the retry
+			else ready.push({ task, move: moved ? this.leftDaily.get(task.text)?.shift() : undefined });
 		}
 
-		const embedIds: string[] = [];
-		const change = (raw: string): string => {
-			let next = settings.addCreatedDate ? withCreated(raw, date) : raw;
+		const todayIds: string[] = [];
+		const movedIds = new Map<string, { id: string; line: number }[]>();
+		const change = ({ task, move }: Ready): string => {
+			let next = settings.addCreatedDate ? withCreated(task.raw, move?.date ?? today) : task.raw;
 			if (embed) {
 				next = withBlockId(next, newBlockId());
 				const id = /\^([A-Za-z0-9-]+)\s*$/.exec(next)?.[1];
-				if (id) embedIds.push(id);
+				if (id && move) push(movedIds, move.daily, { id, line: move.line });
+				else if (id) todayIds.push(id);
 			}
 			return next;
+		};
+		// A move whose line could not be written is kept for a later retry
+		const stale = (r: Ready): void => {
+			waiting.add(r.task.text);
+			if (r.move) push(this.leftDaily, r.task.text, r.move);
 		};
 
 		if (ready.length > 0) {
 			// An open editor may hold unsaved typing, so write through it when there is one
 			const editor = editors[0];
 			if (editor) {
-				for (const task of ready) {
-					if (editor.getLine(task.line) !== task.raw) {
-						waiting.add(task.text);
+				for (const r of ready) {
+					if (editor.getLine(r.task.line) !== r.task.raw) {
+						stale(r);
 						continue;
 					}
 					editor.replaceRange(
-						change(task.raw),
-						{ line: task.line, ch: 0 },
-						{ line: task.line, ch: task.raw.length },
+						change(r),
+						{ line: r.task.line, ch: 0 },
+						{ line: r.task.line, ch: r.task.raw.length },
 					);
 				}
 			} else {
+				const skipped: Ready[] = [];
 				await this.app.vault.process(file, (data) => {
 					const lines = data.split('\n');
-					embedIds.length = 0;
-					for (const task of ready) {
+					todayIds.length = 0;
+					movedIds.clear();
+					skipped.length = 0;
+					for (const r of ready) {
 						// Skip lines that changed since they were indexed
-						if (lines[task.line] === task.raw) lines[task.line] = change(task.raw);
+						if (lines[r.task.line] === r.task.raw) lines[r.task.line] = change(r);
+						else skipped.push(r);
 					}
 					return lines.join('\n');
 				});
+				skipped.forEach(stale);
 			}
 		}
 
 		if (waiting.size > 0) this.pending.set(file.path, waiting);
 		else this.pending.delete(file.path);
-		if (embedIds.length > 0) await this.writer.embedInDaily(file, embedIds);
+		if (todayIds.length > 0) await this.writer.embedInDaily(file, todayIds);
+		for (const [path, embeds] of movedIds) {
+			const daily = this.app.vault.getFileByPath(path);
+			if (daily) await this.writer.embedAt(file, daily, embeds);
+		}
 	}
 
 	private editorsOf(file: TFile): Editor[] {

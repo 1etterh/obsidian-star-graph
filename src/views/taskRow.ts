@@ -1,4 +1,4 @@
-import { App, Component, MarkdownRenderer, MarkdownView, Menu, moment } from 'obsidian';
+import { App, Component, MarkdownRenderer, MarkdownView, Menu, moment, TFile } from 'obsidian';
 import { DATE_FORMAT } from '../core/dailyNotes';
 import { BoardColumn, columnOf, COLUMN_LABELS } from '../core/board';
 import type { Task } from '../types';
@@ -13,12 +13,14 @@ export interface TaskRowHandlers {
 }
 
 /**
- * Opens the note containing the task, scrolled to its line: in the tab that already
- * shows the note if there is one, otherwise in a new tab so the SyncDev view stays open
+ * Opens a note in the tab that already shows it if there is one, otherwise in a new tab
+ * so the SyncDev view stays open
  */
-export async function openTask(app: App, task: Task): Promise<void> {
-	const file = app.vault.getFileByPath(task.path);
-	if (!file) return;
+export async function openInExistingTab(
+	app: App,
+	file: TFile,
+	eState?: Record<string, unknown>,
+): Promise<void> {
 	const { workspace } = app;
 	// The view state is checked too: a tab not shown since startup has no loaded view yet
 	const open = workspace.getLeavesOfType('markdown').find((leaf) => {
@@ -26,8 +28,14 @@ export async function openTask(app: App, task: Task): Promise<void> {
 		return path === file.path;
 	});
 	const leaf = open ?? workspace.getLeaf('tab');
-	await leaf.openFile(file, { eState: { line: task.line } });
+	if (!open || eState) await leaf.openFile(file, eState ? { eState } : undefined);
 	if (open) await workspace.revealLeaf(leaf);
+}
+
+/** Opens the note containing the task, scrolled to its line */
+export async function openTask(app: App, task: Task): Promise<void> {
+	const file = app.vault.getFileByPath(task.path);
+	if (file) await openInExistingTab(app, file, { line: task.line });
 }
 
 /** Renders a task row; `component` owns the rendered markdown */
