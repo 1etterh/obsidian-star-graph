@@ -29,13 +29,18 @@ export class CalendarPanel extends Component {
 	private dayTitleEl!: HTMLElement;
 	private addInput!: HTMLInputElement;
 	private dayListEl!: HTMLElement;
+	/** Unfinished tasks under the day list; only with showOpen */
+	private openCountEl: HTMLElement | null = null;
+	private openListEl: HTMLElement | null = null;
 	private renderToken = 0;
-	/** Owns the markdown children of the current day list, replaced on each render */
+	/** Owns the markdown children of the current lists, replaced on each render */
 	private dayComponent: Component | null = null;
 
 	constructor(
 		private plugin: SyncDevPlugin,
 		private containerEl: HTMLElement,
+		/** Also list every unfinished task below the selected day (sidebar) */
+		private showOpen = false,
 	) {
 		super();
 	}
@@ -46,6 +51,7 @@ export class CalendarPanel extends Component {
 		this.renderHeader(root);
 		this.gridEl = root.createDiv({ cls: 'syncdev-calendar-grid' });
 		this.renderDayPanel(root.createDiv({ cls: 'syncdev-day' }));
+		if (this.showOpen) this.renderOpenPanel(root.createDiv({ cls: 'syncdev-day' }));
 
 		this.registerEvent(
 			this.plugin.index.on('updated', () => void this.render()),
@@ -110,7 +116,17 @@ export class CalendarPanel extends Component {
 		const date = moment(this.selected, DATE_FORMAT);
 		this.dayTitleEl.setText(date.format('dddd, MMMM D'));
 		this.addInput.placeholder = `Add a task to ${this.selected}…`;
-		await this.renderDayList(groups.get(this.selected) ?? []);
+		await this.renderLists(groups.get(this.selected) ?? []);
+	}
+
+	/** Unfinished tasks in the current filter, minus the ones the day list already shows */
+	private openTasks(shown: Task[]): Task[] {
+		const skip = new Set(shown);
+		const { settings } = this.plugin;
+		const open = filterTasks(this.plugin.index.all(), settings.folderFilter).filter(
+			(task) => task.status !== 'done' && !skip.has(task),
+		);
+		return sortTasks(open, settings.defaultSort);
 	}
 
 	private renderGrid(groups: Map<string, Task[]>): void {
@@ -202,35 +218,50 @@ export class CalendarPanel extends Component {
 		this.dayListEl = panel.createDiv({ cls: 'syncdev-list' });
 	}
 
-	private async renderDayList(tasks: Task[]): Promise<void> {
+	private renderOpenPanel(panel: HTMLElement): void {
+		const header = panel.createDiv({ cls: 'syncdev-day-header' });
+		header.createEl('h3', { text: 'Unfinished' });
+		this.openCountEl = header.createSpan({ cls: 'syncdev-count' });
+		this.openListEl = panel.createDiv({ cls: 'syncdev-list' });
+	}
+
+	private async renderLists(dayTasks: Task[]): Promise<void> {
 		// Markdown rendering is async; drop renders superseded by a newer one
 		const token = ++this.renderToken;
 		const component = this.addChild(new Component());
 
 		// Open tasks first, then done
-		const sorted = sortTasks(tasks, this.plugin.settings.defaultSort).sort(
+		const day = sortTasks(dayTasks, this.plugin.settings.defaultSort).sort(
 			(a, b) => Number(a.status === 'done') - Number(b.status === 'done'),
 		);
-		const list = createDiv({ cls: 'syncdev-list' });
-		if (sorted.length === 0) {
-			list.createDiv({ cls: 'syncdev-empty', text: 'No tasks' });
-		}
-		for (const task of sorted) {
-			await renderTaskRow(
-				this.plugin.app,
-				list,
-				task,
-				component,
-				this.rowHandlers,
-			);
-			if (token !== this.renderToken) {
-				this.removeChild(component);
-				return;
+		const open = this.openListEl ? this.openTasks(dayTasks) : [];
+
+		const lists: HTMLElement[] = [];
+		for (const tasks of this.openListEl ? [day, open] : [day]) {
+			const list = createDiv({ cls: 'syncdev-list' });
+			if (tasks.length === 0) {
+				list.createDiv({ cls: 'syncdev-empty', text: 'No tasks' });
 			}
+			for (const task of tasks) {
+				await renderTaskRow(this.plugin.app, list, task, component, this.rowHandlers);
+				if (token !== this.renderToken) {
+					this.removeChild(component);
+					return;
+				}
+			}
+			lists.push(list);
 		}
 
-		this.dayListEl.replaceWith(list);
-		this.dayListEl = list;
+		const [dayList, openList] = lists;
+		if (dayList) {
+			this.dayListEl.replaceWith(dayList);
+			this.dayListEl = dayList;
+		}
+		if (openList && this.openListEl) {
+			this.openListEl.replaceWith(openList);
+			this.openListEl = openList;
+			this.openCountEl?.setText(String(open.length));
+		}
 		if (this.dayComponent) this.removeChild(this.dayComponent);
 		this.dayComponent = component;
 	}
