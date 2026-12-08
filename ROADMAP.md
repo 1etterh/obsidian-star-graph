@@ -220,6 +220,8 @@
 
 ## 남은 이슈 / 메모
 
+- 스크롤바는 SyncDev 뷰 안 어디서나 4px(`.syncdev-view ::-webkit-scrollbar`): 보드·열 목록뿐 아니라 Calendar 패널, 사이드바도. 스크롤 영역을 새로 만들어도 따로 지정할 필요 없음
+
 - Kanban 열 목록은 세로로만 스크롤(`overflow-x: hidden`), 긴 노트 경로·URL은 줄바꿈(`overflow-wrap: anywhere`). 전에는 긴 경로가 행을 넓혀 가로 스크롤이 생겼고, task를 열 가장자리로 끌면 목록이 옆으로 밀린 채 남았음
 
 - 리본 아이콘: `icons/E-window-code.svg`(창 + `</>`). `icons/`에 다른 시안(원형 로고, 달력 + 로고, sync 화살표)도 보관

@@ -216,19 +216,17 @@
 	overflow-x: hidden;
 }
 
-.syncdev-board::-webkit-scrollbar,
-.syncdev-column .syncdev-list::-webkit-scrollbar {
+/* Every scrollbar in a SyncDev view is thin: panel, board, column lists */
+.syncdev-view ::-webkit-scrollbar {
 	width: 4px;
 	height: 4px;
 }
 
-.syncdev-board::-webkit-scrollbar-track,
-.syncdev-column .syncdev-list::-webkit-scrollbar-track {
+.syncdev-view ::-webkit-scrollbar-track {
 	background: transparent;
 }
 
-.syncdev-board::-webkit-scrollbar-thumb,
-.syncdev-column .syncdev-list::-webkit-scrollbar-thumb {
+.syncdev-view ::-webkit-scrollbar-thumb {
 	border: none;
 	border-radius: 2px;
 	background-color: var(--background-modifier-border);
