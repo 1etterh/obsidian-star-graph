@@ -220,7 +220,7 @@
 
 ## 남은 이슈 / 메모
 
-- 스크롤바는 SyncDev 뷰 안 어디서나 4px(`.syncdev-view ::-webkit-scrollbar`): 보드·열 목록뿐 아니라 Calendar 패널, 사이드바도. 스크롤 영역을 새로 만들어도 따로 지정할 필요 없음
+- 스크롤바는 SyncDev 뷰 안 어디서나 얇게(보드·열 목록·Calendar 패널·사이드바). Obsidian이 스크롤바를 그리는 방식이 둘이라 규칙도 둘: macOS(네이티브)는 `body`의 `scrollbar-color` 때문에 `::-webkit-scrollbar`가 무시되므로 `scrollbar-width: thin`, Windows·Linux(`body.styled-scrollbars`)는 `::-webkit-scrollbar` 4px. 처음에는 `::-webkit-scrollbar`만 써서 macOS에서 적용되지 않았음
 
 - Kanban 열 목록은 세로로만 스크롤(`overflow-x: hidden`), 긴 노트 경로·URL은 줄바꿈(`overflow-wrap: anywhere`). 전에는 긴 경로가 행을 넓혀 가로 스크롤이 생겼고, task를 열 가장자리로 끌면 목록이 옆으로 밀린 채 남았음
 

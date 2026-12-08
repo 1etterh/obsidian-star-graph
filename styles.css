@@ -216,17 +216,28 @@
 	overflow-x: hidden;
 }
 
-/* Every scrollbar in a SyncDev view is thin: panel, board, column lists */
-.syncdev-view ::-webkit-scrollbar {
+/*
+ * Every scrollbar in a SyncDev view is thin: panel, board, column lists.
+ * Obsidian draws scrollbars two ways. Native (macOS): body sets scrollbar-color, which makes
+ * Chromium ignore ::-webkit-scrollbar, so only scrollbar-width works there. Styled
+ * (body.styled-scrollbars, Windows/Linux): ::-webkit-scrollbar, where a non-auto
+ * scrollbar-width would switch the styling off again.
+ */
+body:not(.styled-scrollbars) .syncdev-view,
+body:not(.styled-scrollbars) .syncdev-view * {
+	scrollbar-width: thin;
+}
+
+body.styled-scrollbars .syncdev-view ::-webkit-scrollbar {
 	width: 4px;
 	height: 4px;
 }
 
-.syncdev-view ::-webkit-scrollbar-track {
+body.styled-scrollbars .syncdev-view ::-webkit-scrollbar-track {
 	background: transparent;
 }
 
-.syncdev-view ::-webkit-scrollbar-thumb {
+body.styled-scrollbars .syncdev-view ::-webkit-scrollbar-thumb {
 	border: none;
 	border-radius: 2px;
 	background-color: var(--background-modifier-border);
