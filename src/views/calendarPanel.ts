@@ -219,10 +219,35 @@ export class CalendarPanel extends Component {
 	}
 
 	private renderOpenPanel(panel: HTMLElement): void {
-		const header = panel.createDiv({ cls: 'syncdev-day-header' });
+		const { settings } = this.plugin;
+		const header = panel.createDiv({
+			cls: 'syncdev-day-header syncdev-fold',
+			attr: { role: 'button', tabindex: '0' },
+		});
+		setIcon(header.createSpan({ cls: 'syncdev-fold-icon' }), 'chevron-down');
 		header.createEl('h3', { text: 'Unfinished' });
 		this.openCountEl = header.createSpan({ cls: 'syncdev-count' });
 		this.openListEl = panel.createDiv({ cls: 'syncdev-list' });
+
+		const apply = () => {
+			panel.toggleClass('is-collapsed', settings.openCollapsed);
+			header.setAttr('aria-expanded', String(!settings.openCollapsed));
+		};
+		const toggle = () => {
+			settings.openCollapsed = !settings.openCollapsed;
+			apply();
+			// saveData, not saveSettings: no index rebuild for a folded list
+			void this.plugin.saveData(settings);
+			// The folded list is not rendered, so fill it when it opens
+			if (!settings.openCollapsed) void this.render();
+		};
+		header.addEventListener('click', toggle);
+		header.addEventListener('keydown', (evt) => {
+			if (evt.key !== 'Enter' && evt.key !== ' ') return;
+			evt.preventDefault();
+			toggle();
+		});
+		apply();
 	}
 
 	private async renderLists(dayTasks: Task[]): Promise<void> {
@@ -235,9 +260,11 @@ export class CalendarPanel extends Component {
 			(a, b) => Number(a.status === 'done') - Number(b.status === 'done'),
 		);
 		const open = this.openListEl ? this.openTasks(dayTasks) : [];
+		// The count stays visible while folded; the rows are skipped
+		const folded = this.plugin.settings.openCollapsed;
 
 		const lists: HTMLElement[] = [];
-		for (const tasks of this.openListEl ? [day, open] : [day]) {
+		for (const tasks of this.openListEl ? [day, folded ? [] : open] : [day]) {
 			const list = createDiv({ cls: 'syncdev-list' });
 			if (tasks.length === 0) {
 				list.createDiv({ cls: 'syncdev-empty', text: 'No tasks' });

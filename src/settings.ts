@@ -16,6 +16,8 @@ export interface SyncDevSettings {
 	addDoneDate: boolean;
 	/** New tasks outside daily notes are also embedded in today's daily note */
 	embedInDaily: boolean;
+	/** Sidebar calendar: the Unfinished list is folded */
+	openCollapsed: boolean;
 }
 
 export const DEFAULT_SETTINGS: SyncDevSettings = {
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: SyncDevSettings = {
 	addCreatedDate: true,
 	addDoneDate: true,
 	embedInDaily: true,
+	openCollapsed: false,
 };
 
 function parseFolders(value: string): string[] {

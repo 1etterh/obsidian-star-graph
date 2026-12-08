@@ -475,6 +475,25 @@
 	margin: 0;
 }
 
+/* Foldable section header (sidebar Unfinished list) */
+.syncdev-fold {
+	cursor: pointer;
+}
+
+.syncdev-fold-icon {
+	display: flex;
+	color: var(--text-faint);
+	transition: transform 100ms ease-in-out;
+}
+
+.syncdev-day.is-collapsed .syncdev-fold-icon {
+	transform: rotate(-90deg);
+}
+
+.syncdev-day.is-collapsed .syncdev-list {
+	display: none;
+}
+
 /* Narrow calendar: right sidebar, or a thin main-area tab */
 .syncdev-calendar {
 	container-type: inline-size;
