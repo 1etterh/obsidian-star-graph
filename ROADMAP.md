@@ -220,6 +220,8 @@
 
 ## 남은 이슈 / 메모
 
+- Kanban 열 목록은 세로로만 스크롤(`overflow-x: hidden`), 긴 노트 경로·URL은 줄바꿈(`overflow-wrap: anywhere`). 전에는 긴 경로가 행을 넓혀 가로 스크롤이 생겼고, task를 열 가장자리로 끌면 목록이 옆으로 밀린 채 남았음
+
 - 리본 아이콘: `icons/E-window-code.svg`(창 + `</>`). `icons/`에 다른 시안(원형 로고, 달력 + 로고, sync 화살표)도 보관
 
 - 저장소: `obsidian-star-graph` fork 안에 `star`(star-graph)와 `syncdev`가 브랜치로 공존. 공개 배포 전에 별도 저장소로 분리 필요 (빈 저장소 생성 후 `git push <remote> syncdev:master`). 지금은 보류

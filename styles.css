@@ -212,6 +212,8 @@
 .syncdev-column .syncdev-list {
 	flex: 1;
 	overflow-y: auto;
+	/* overflow-y: auto turns x into auto too; a drag near the edge then scrolls the list sideways */
+	overflow-x: hidden;
 }
 
 .syncdev-board::-webkit-scrollbar,
@@ -298,6 +300,8 @@
 .syncdev-task-body {
 	min-width: 0;
 	flex: 1;
+	/* Long note paths and URLs have no break point and would widen the row */
+	overflow-wrap: anywhere;
 }
 
 .syncdev-task-text p {
