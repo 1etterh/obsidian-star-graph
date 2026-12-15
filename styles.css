@@ -354,6 +354,26 @@ body.styled-scrollbars .syncdev-view ::-webkit-scrollbar-thumb {
 	background: var(--interactive-accent);
 }
 
+/* Fold button at the row's right end, so checkboxes stay aligned with rows without one */
+.syncdev-subtasks-toggle {
+	flex-shrink: 0;
+	padding: var(--size-2-1);
+}
+
+.syncdev-subtasks-toggle svg {
+	transition: transform 100ms ease-in-out;
+}
+
+.syncdev-subtasks-toggle.is-collapsed svg {
+	transform: rotate(-90deg);
+}
+
+.syncdev-subtasks {
+	margin-left: var(--size-4-4);
+	padding-left: var(--size-4-1);
+	border-left: 1px solid var(--background-modifier-border);
+}
+
 .syncdev-overdue {
 	color: var(--text-error);
 }

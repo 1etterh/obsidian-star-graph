@@ -20,6 +20,14 @@ function calendarDate(task: Task): string | undefined {
 	return task.scheduled ?? task.due ?? task.dailyDate ?? task.created;
 }
 
+/** Survives line shifts and re-renders, unlike the line number or the task object */
+function expandKey(task: Task): string {
+	return `${task.path}\n${task.blockId ?? task.text}`;
+}
+
+/** Tasks whose subtasks are unfolded; shared by all panels and kept until Obsidian restarts */
+const expanded = new Set<string>();
+
 /** Month grid with the selected day's tasks, shown in the Calendar tab */
 export class CalendarPanel extends Component {
 	private month = moment().startOf('month');
@@ -119,14 +127,18 @@ export class CalendarPanel extends Component {
 		await this.renderLists(groups.get(this.selected) ?? []);
 	}
 
-	/** Unfinished tasks in the current filter, minus the ones the day list already shows */
+	/**
+	 * Top-level tasks that are unfinished (or hold an unfinished subtask) in the current
+	 * filter, minus the ones the day list already shows
+	 */
 	private openTasks(shown: Task[]): Task[] {
 		const skip = new Set(shown);
 		const { settings } = this.plugin;
 		const open = filterTasks(this.plugin.index.all(), settings.folderFilter).filter(
-			(task) => task.status !== 'done' && !skip.has(task),
+			(task) => task.status !== 'done',
 		);
-		return sortTasks(open, settings.defaultSort);
+		const roots = this.plugin.index.rootsOf(open).filter((task) => !skip.has(task));
+		return sortTasks(roots, settings.defaultSort);
 	}
 
 	private renderGrid(groups: Map<string, Task[]>): void {
@@ -255,11 +267,13 @@ export class CalendarPanel extends Component {
 		const token = ++this.renderToken;
 		const component = this.addChild(new Component());
 
+		// A subtask dated this day brings in its top-level task, which unfolds to show it
+		const roots = this.plugin.index.rootsOf(dayTasks);
 		// Open tasks first, then done
-		const day = sortTasks(dayTasks, this.plugin.settings.defaultSort).sort(
+		const day = sortTasks(roots, this.plugin.settings.defaultSort).sort(
 			(a, b) => Number(a.status === 'done') - Number(b.status === 'done'),
 		);
-		const open = this.openListEl ? this.openTasks(dayTasks) : [];
+		const open = this.openListEl ? this.openTasks(roots) : [];
 		// The count stays visible while folded; the rows are skipped
 		const folded = this.plugin.settings.openCollapsed;
 
@@ -270,7 +284,7 @@ export class CalendarPanel extends Component {
 				list.createDiv({ cls: 'syncdev-empty', text: 'No tasks' });
 			}
 			for (const task of tasks) {
-				await renderTaskRow(this.plugin.app, list, task, component, this.rowHandlers);
+				await this.renderTree(list, task, component);
 				if (token !== this.renderToken) {
 					this.removeChild(component);
 					return;
@@ -291,6 +305,35 @@ export class CalendarPanel extends Component {
 		}
 		if (this.dayComponent) this.removeChild(this.dayComponent);
 		this.dayComponent = component;
+	}
+
+	/** A task row; with subtasks it gets a fold button and, once unfolded, their rows below */
+	private async renderTree(parent: HTMLElement, task: Task, component: Component): Promise<void> {
+		const row = await renderTaskRow(this.plugin.app, parent, task, component, this.rowHandlers);
+		const subtasks = this.plugin.index.subtasksOf(task);
+		if (subtasks.length === 0) return;
+
+		const key = expandKey(task);
+		const button = row.createEl('button', { cls: 'clickable-icon syncdev-subtasks-toggle' });
+		setIcon(button, 'chevron-down');
+		const list = parent.createDiv({ cls: 'syncdev-list syncdev-subtasks' });
+		let rendered = false;
+		const apply = async () => {
+			const open = expanded.has(key);
+			list.toggle(open);
+			button.toggleClass('is-collapsed', !open);
+			button.setAttr('aria-expanded', String(open));
+			button.setAttr('aria-label', open ? 'Hide subtasks' : 'Show subtasks');
+			// Folded subtasks are not rendered until they are first shown
+			if (!open || rendered) return;
+			rendered = true;
+			for (const subtask of subtasks) await this.renderTree(list, subtask, component);
+		};
+		button.addEventListener('click', () => {
+			if (!expanded.delete(key)) expanded.add(key);
+			void apply();
+		});
+		await apply();
 	}
 
 	private async openDailyNote(date: string, pane: PaneType | true): Promise<void> {

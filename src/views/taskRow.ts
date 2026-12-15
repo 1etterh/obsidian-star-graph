@@ -38,14 +38,14 @@ export async function openTask(app: App, task: Task): Promise<void> {
 	if (file) await openInExistingTab(app, file, { line: task.line });
 }
 
-/** Renders a task row; `component` owns the rendered markdown */
+/** Renders a task row and returns it; `component` owns the rendered markdown */
 export async function renderTaskRow(
 	app: App,
 	parent: HTMLElement,
 	task: Task,
 	component: Component,
 	handlers: TaskRowHandlers,
-): Promise<void> {
+): Promise<HTMLElement> {
 	const row = parent.createDiv({ cls: 'syncdev-task' });
 	row.toggleClass('is-done', task.status === 'done');
 	if (handlers.dragStart) {
@@ -116,6 +116,7 @@ export async function renderTaskRow(
 		});
 	}
 	if (task.completed) meta.createSpan({ text: `✅ ${task.completed}` });
+	return row;
 }
 
 /** Small bar plus "done/total" for a task with subtasks */

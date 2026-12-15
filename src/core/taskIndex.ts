@@ -41,6 +41,18 @@ export function childrenByLine(tasks: Task[]): Map<number, Task[]> {
 	return children;
 }
 
+/** The outermost task above this one, or the task itself; `tasks` are those of its file */
+function rootOf(task: Task, tasks: Task[]): Task {
+	let root = task;
+	while (root.parentLine !== undefined) {
+		const line = root.parentLine;
+		const parent = tasks.find((t) => t.line === line);
+		if (!parent) break;
+		root = parent;
+	}
+	return root;
+}
+
 /**
  * Keeps an in-memory list of tasks per file.
  * Emits 'updated' (debounced) whenever the set of tasks changes.
@@ -66,6 +78,16 @@ export class TaskIndex extends Events {
 	/** Current tasks of one file */
 	tasksOf(path: string): Task[] {
 		return this.tasks.get(path) ?? [];
+	}
+
+	/** Direct subtasks of a task, in note order */
+	subtasksOf(task: Task): Task[] {
+		return this.tasksOf(task.path).filter((t) => t.parentLine === task.line);
+	}
+
+	/** Replaces subtasks with the top-level task they belong to, each listed once */
+	rootsOf(tasks: Task[]): Task[] {
+		return [...new Set(tasks.map((t) => rootOf(t, this.tasksOf(t.path))))];
 	}
 
 	all(): Task[] {
