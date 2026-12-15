@@ -199,9 +199,10 @@
 - 사이드바에서는 선택한 날짜 목록 아래에 "Unfinished" 목록: 필터에 맞는 미완료 task 전체(위 날짜 목록에 이미 나온 것은 제외), 선택한 정렬 순, 헤더에 개수. 메인 Calendar 탭에는 없음(Kanban Todo와 겹쳐서). `CalendarPanel`의 `showOpen` 인자로 켬
   - 헤더를 누르면(Enter·Space도) 접고 펼침. 접어도 개수는 보이고, 접힌 동안은 행을 그리지 않음. 상태는 설정(`openCollapsed`)에 저장돼 다시 켜도 유지
 
-- 하위 task 접기(Calendar 탭·사이드바): 목록에는 최상위 task만 나오고, 하위 task는 행 오른쪽 화살표로 펼쳐서 봄(기본 접힘, 여러 단계 중첩 가능). 펼침 상태는 Obsidian을 다시 켤 때까지 유지
+- 하위 task 접기(Kanban·Calendar 탭·사이드바, `renderTaskTree`): 목록에는 최상위 task만 나오고, 하위 task는 행 오른쪽 화살표로 펼쳐서 봄(기본 접힘, 여러 단계 중첩 가능). 펼침 상태는 Obsidian을 다시 켤 때까지 유지
   - 하위 task만 그 날짜에 걸려 있으면 최상위 task를 대신 보여 줌. 날짜 칸의 개수는 하위 task까지 센 값 그대로
   - 펼치면 진행률과 맞도록 필터·Done 토글과 상관없이 하위 task 전부 표시. Unfinished 개수는 최상위 task 기준
+  - Kanban: 최상위 task의 상태로 열을 정하고 열 개수도 최상위 기준. 완료한 하위 task는 상위가 완료될 때까지 Todo의 상위 아래에 남음. 하위 task는 끌 수 없고 체크박스·우클릭 메뉴로 상태 변경
 
 ### 10단계 계획 (고급 정렬)
 

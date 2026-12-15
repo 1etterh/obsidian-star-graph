@@ -5,7 +5,7 @@ import { createdKey, sortTasks } from '../core/sort';
 import type SyncDevPlugin from '../main';
 import type { Task } from '../types';
 import { createTaskComposer } from './taskComposer';
-import { openTask, renderTaskRow, TaskRowHandlers } from './taskRow';
+import { openTask, renderTaskTree, TaskRowHandlers } from './taskRow';
 
 const COLUMNS: BoardColumn[] = ['todo', 'done'];
 // Done tasks pile up over time; only the most recently completed are shown
@@ -54,7 +54,9 @@ export class KanbanPanel extends Component {
 	private groupTasks(): Record<BoardColumn, Task[]> {
 		const groups: Record<BoardColumn, Task[]> = { todo: [], done: [] };
 		const { settings } = this.plugin;
-		for (const task of filterTasks(this.plugin.index.all(), settings.folderFilter)) {
+		const tasks = filterTasks(this.plugin.index.all(), settings.folderFilter);
+		// Top-level tasks only, in the column of their own status; subtasks unfold below them
+		for (const task of this.plugin.index.rootsOf(tasks)) {
 			groups[columnOf(task)].push(task);
 		}
 		return {
@@ -85,8 +87,8 @@ export class KanbanPanel extends Component {
 				list.createDiv({ cls: 'syncdev-empty', text: 'No tasks' });
 			}
 			for (const task of shown) {
-				await renderTaskRow(
-					this.plugin.app,
+				await renderTaskTree(
+					this.plugin,
 					list,
 					task,
 					component,

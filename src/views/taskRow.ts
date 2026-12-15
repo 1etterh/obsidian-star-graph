@@ -1,6 +1,7 @@
-import { App, Component, MarkdownRenderer, MarkdownView, Menu, moment, TFile } from 'obsidian';
+import { App, Component, MarkdownRenderer, MarkdownView, Menu, moment, setIcon, TFile } from 'obsidian';
 import { DATE_FORMAT } from '../core/dailyNotes';
 import { BoardColumn, columnOf, COLUMN_LABELS } from '../core/board';
+import type SyncDevPlugin from '../main';
 import type { Task } from '../types';
 
 export interface TaskRowHandlers {
@@ -38,8 +39,16 @@ export async function openTask(app: App, task: Task): Promise<void> {
 	if (file) await openInExistingTab(app, file, { line: task.line });
 }
 
+/** Survives line shifts and re-renders, unlike the line number or the task object */
+function expandKey(task: Task): string {
+	return `${task.path}\n${task.blockId ?? task.text}`;
+}
+
+/** Tasks whose subtasks are unfolded; shared by all panels and kept until Obsidian restarts */
+const expanded = new Set<string>();
+
 /** Renders a task row and returns it; `component` owns the rendered markdown */
-export async function renderTaskRow(
+async function renderTaskRow(
 	app: App,
 	parent: HTMLElement,
 	task: Task,
@@ -117,6 +126,47 @@ export async function renderTaskRow(
 	}
 	if (task.completed) meta.createSpan({ text: `✅ ${task.completed}` });
 	return row;
+}
+
+/**
+ * A task row; with subtasks it gets a fold button and, once unfolded, their rows below.
+ * Subtasks stay under their parent whatever their status, so only the top row is draggable.
+ */
+export async function renderTaskTree(
+	plugin: SyncDevPlugin,
+	parent: HTMLElement,
+	task: Task,
+	component: Component,
+	handlers: TaskRowHandlers,
+): Promise<void> {
+	const row = await renderTaskRow(plugin.app, parent, task, component, handlers);
+	const subtasks = plugin.index.subtasksOf(task);
+	if (subtasks.length === 0) return;
+
+	const subtaskHandlers = { ...handlers, dragStart: undefined, dragEnd: undefined };
+	const key = expandKey(task);
+	const button = row.createEl('button', { cls: 'clickable-icon syncdev-subtasks-toggle' });
+	setIcon(button, 'chevron-down');
+	const list = parent.createDiv({ cls: 'syncdev-subtasks' });
+	let rendered = false;
+	const apply = async () => {
+		const open = expanded.has(key);
+		list.toggle(open);
+		button.toggleClass('is-collapsed', !open);
+		button.setAttr('aria-expanded', String(open));
+		button.setAttr('aria-label', open ? 'Hide subtasks' : 'Show subtasks');
+		// Folded subtasks are not rendered until they are first shown
+		if (!open || rendered) return;
+		rendered = true;
+		for (const subtask of subtasks) {
+			await renderTaskTree(plugin, list, subtask, component, subtaskHandlers);
+		}
+	};
+	button.addEventListener('click', () => {
+		if (!expanded.delete(key)) expanded.add(key);
+		void apply();
+	});
+	await apply();
 }
 
 /** Small bar plus "done/total" for a task with subtasks */

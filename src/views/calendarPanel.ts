@@ -5,7 +5,7 @@ import { sortTasks } from '../core/sort';
 import type SyncDevPlugin from '../main';
 import type { Task } from '../types';
 import { createTaskComposer } from './taskComposer';
-import { openInExistingTab, openTask, renderTaskRow, TaskRowHandlers } from './taskRow';
+import { openInExistingTab, openTask, renderTaskTree, TaskRowHandlers } from './taskRow';
 
 // Six weeks always fit any month and keep the grid height stable
 const GRID_DAYS = 42;
@@ -19,14 +19,6 @@ function calendarDate(task: Task): string | undefined {
 	// ➕ last: tasks outside daily notes often have no other date
 	return task.scheduled ?? task.due ?? task.dailyDate ?? task.created;
 }
-
-/** Survives line shifts and re-renders, unlike the line number or the task object */
-function expandKey(task: Task): string {
-	return `${task.path}\n${task.blockId ?? task.text}`;
-}
-
-/** Tasks whose subtasks are unfolded; shared by all panels and kept until Obsidian restarts */
-const expanded = new Set<string>();
 
 /** Month grid with the selected day's tasks, shown in the Calendar tab */
 export class CalendarPanel extends Component {
@@ -284,7 +276,7 @@ export class CalendarPanel extends Component {
 				list.createDiv({ cls: 'syncdev-empty', text: 'No tasks' });
 			}
 			for (const task of tasks) {
-				await this.renderTree(list, task, component);
+				await renderTaskTree(this.plugin, list, task, component, this.rowHandlers);
 				if (token !== this.renderToken) {
 					this.removeChild(component);
 					return;
@@ -305,35 +297,6 @@ export class CalendarPanel extends Component {
 		}
 		if (this.dayComponent) this.removeChild(this.dayComponent);
 		this.dayComponent = component;
-	}
-
-	/** A task row; with subtasks it gets a fold button and, once unfolded, their rows below */
-	private async renderTree(parent: HTMLElement, task: Task, component: Component): Promise<void> {
-		const row = await renderTaskRow(this.plugin.app, parent, task, component, this.rowHandlers);
-		const subtasks = this.plugin.index.subtasksOf(task);
-		if (subtasks.length === 0) return;
-
-		const key = expandKey(task);
-		const button = row.createEl('button', { cls: 'clickable-icon syncdev-subtasks-toggle' });
-		setIcon(button, 'chevron-down');
-		const list = parent.createDiv({ cls: 'syncdev-list syncdev-subtasks' });
-		let rendered = false;
-		const apply = async () => {
-			const open = expanded.has(key);
-			list.toggle(open);
-			button.toggleClass('is-collapsed', !open);
-			button.setAttr('aria-expanded', String(open));
-			button.setAttr('aria-label', open ? 'Hide subtasks' : 'Show subtasks');
-			// Folded subtasks are not rendered until they are first shown
-			if (!open || rendered) return;
-			rendered = true;
-			for (const subtask of subtasks) await this.renderTree(list, subtask, component);
-		};
-		button.addEventListener('click', () => {
-			if (!expanded.delete(key)) expanded.add(key);
-			void apply();
-		});
-		await apply();
 	}
 
 	private async openDailyNote(date: string, pane: PaneType | true): Promise<void> {
