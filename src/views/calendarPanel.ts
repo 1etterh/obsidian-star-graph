@@ -29,7 +29,7 @@ export class CalendarPanel extends Component {
 	private dayTitleEl!: HTMLElement;
 	private addInput!: HTMLInputElement;
 	private dayListEl!: HTMLElement;
-	/** Unfinished tasks under the day list; only with showOpen */
+	/** Unfinished tasks under the day list; only in the sidebar */
 	private openCountEl: HTMLElement | null = null;
 	private openListEl: HTMLElement | null = null;
 	private renderToken = 0;
@@ -39,8 +39,8 @@ export class CalendarPanel extends Component {
 	constructor(
 		private plugin: SyncDevPlugin,
 		private containerEl: HTMLElement,
-		/** Also list every unfinished task below the selected day (sidebar) */
-		private showOpen = false,
+		/** Sidebar: a click opens the daily note, and every unfinished task is listed below the day */
+		private inSidebar = false,
 	) {
 		super();
 	}
@@ -51,7 +51,7 @@ export class CalendarPanel extends Component {
 		this.renderHeader(root);
 		this.gridEl = root.createDiv({ cls: 'syncdev-calendar-grid' });
 		this.renderDayPanel(root.createDiv({ cls: 'syncdev-day' }));
-		if (this.showOpen) this.renderOpenPanel(root.createDiv({ cls: 'syncdev-day' }));
+		if (this.inSidebar) this.renderOpenPanel(root.createDiv({ cls: 'syncdev-day' }));
 
 		this.registerEvent(
 			this.plugin.index.on('updated', () => void this.render()),
@@ -172,13 +172,17 @@ export class CalendarPanel extends Component {
 			cell.dataset.date = date;
 			cell.addEventListener('click', (evt) => this.onCellClick(evt, date));
 			// Second click of a double click lands on the same cell (selection keeps the grid)
-			cell.addEventListener('dblclick', () => void this.openDailyNote(date, 'tab'));
+			if (!this.inSidebar) {
+				cell.addEventListener('dblclick', () => void this.openDailyNote(date, 'tab'));
+			}
 		}
 	}
 
-	/** Click selects the day, Cmd/Ctrl+click opens its daily note */
+	/** Click selects the day; Cmd/Ctrl+click, or any click in the sidebar, opens its daily note */
 	private onCellClick(evt: MouseEvent, date: string): void {
-		const mod = Keymap.isModEvent(evt);
+		// The first click of a double click already opens the note in the sidebar
+		if (this.inSidebar && evt.detail > 1) return;
+		const mod = Keymap.isModEvent(evt) || (this.inSidebar && 'tab');
 		if (mod) {
 			void this.openDailyNote(date, mod);
 		}
