@@ -16,6 +16,8 @@ export interface SyncDevSettings {
 	addDoneDate: boolean;
 	/** New tasks outside daily notes are also embedded in today's daily note */
 	embedInDaily: boolean;
+	/** Calendar: ask before opening a day creates its missing daily note */
+	confirmCreateDaily: boolean;
 	/** Sidebar calendar: the Unfinished list is folded */
 	openCollapsed: boolean;
 }
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: SyncDevSettings = {
 	addCreatedDate: true,
 	addDoneDate: true,
 	embedInDaily: true,
+	confirmCreateDaily: true,
 	openCollapsed: false,
 };
 
@@ -94,6 +97,16 @@ export class SyncDevSettingTab extends PluginSettingTab {
 						settings.dailyFormat = value.trim();
 						await this.plugin.saveSettings();
 					}),
+			);
+
+		new Setting(containerEl)
+			.setName('Confirm before creating daily note')
+			.setDesc('Ask first when opening a calendar day that has no daily note yet. Adding a task to a day never asks.')
+			.addToggle((toggle) =>
+				toggle.setValue(settings.confirmCreateDaily).onChange(async (value) => {
+					settings.confirmCreateDaily = value;
+					await this.plugin.saveSettings();
+				}),
 			);
 
 		new Setting(containerEl)

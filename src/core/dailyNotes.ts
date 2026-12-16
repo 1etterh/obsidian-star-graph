@@ -70,15 +70,26 @@ async function ensureFolder(app: App, path: string): Promise<void> {
 	}
 }
 
+function dailyNotePath(config: DailyNoteConfig, date: moment.Moment): string {
+	const name = date.format(config.format);
+	return normalizePath(config.folder ? `${config.folder}/${name}.md` : `${name}.md`);
+}
+
+/** The daily note of `date`, or null when it has not been created */
+export function findDailyNote(
+	app: App,
+	config: DailyNoteConfig,
+	date: moment.Moment,
+): TFile | null {
+	return app.vault.getFileByPath(dailyNotePath(config, date));
+}
+
 export async function getOrCreateDailyNote(
 	app: App,
 	config: DailyNoteConfig,
 	date: moment.Moment = moment(),
 ): Promise<TFile> {
-	const name = date.format(config.format);
-	const path = normalizePath(
-		config.folder ? `${config.folder}/${name}.md` : `${name}.md`,
-	);
+	const path = dailyNotePath(config, date);
 	const existing = app.vault.getFileByPath(path);
 	if (existing) return existing;
 

@@ -1,9 +1,10 @@
 import { Component, Keymap, moment, PaneType, setIcon } from 'obsidian';
-import { DATE_FORMAT, getDailyNoteConfig, getOrCreateDailyNote } from '../core/dailyNotes';
+import { DATE_FORMAT, findDailyNote, getDailyNoteConfig, getOrCreateDailyNote } from '../core/dailyNotes';
 import { filterTasks } from '../core/scope';
 import { sortTasks } from '../core/sort';
 import type SyncDevPlugin from '../main';
 import type { Task } from '../types';
+import { ConfirmModal } from './confirmModal';
 import { createTaskComposer } from './taskComposer';
 import { openInExistingTab, openTask, renderTaskTree, TaskRowHandlers } from './taskRow';
 
@@ -303,11 +304,29 @@ export class CalendarPanel extends Component {
 		this.dayComponent = component;
 	}
 
+	/** Opens the day's note; a missing one is created, after asking if the setting is on */
 	private async openDailyNote(date: string, pane: PaneType | true): Promise<void> {
+		const { app, settings } = this.plugin;
+		const day = moment(date, DATE_FORMAT);
+		const config = getDailyNoteConfig(app, settings);
+		if (settings.confirmCreateDaily && !findDailyNote(app, config, day)) {
+			new ConfirmModal(
+				app,
+				'New daily note',
+				`${day.format(config.format)} does not exist. Would you like to create it?`,
+				'Create',
+				() => void this.createAndOpen(day, pane),
+			).open();
+			return;
+		}
+		await this.createAndOpen(day, pane);
+	}
+
+	private async createAndOpen(day: moment.Moment, pane: PaneType | true): Promise<void> {
 		const file = await getOrCreateDailyNote(
 			this.plugin.app,
 			getDailyNoteConfig(this.plugin.app, this.plugin.settings),
-			moment(date, DATE_FORMAT),
+			day,
 		);
 		// A plain open reuses the tab already showing the note; split or window is honoured
 		if (pane === 'tab' || pane === true) await openInExistingTab(this.plugin.app, file);
