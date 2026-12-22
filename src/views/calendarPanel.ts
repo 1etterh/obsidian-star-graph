@@ -210,14 +210,17 @@ export class CalendarPanel extends Component {
 	private renderDayPanel(panel: HTMLElement): void {
 		const header = panel.createDiv({ cls: 'syncdev-day-header' });
 		this.dayTitleEl = header.createEl('h3');
-		const openNote = header.createEl('a', {
-			cls: 'syncdev-source',
-			text: 'Open daily note',
-		});
-		openNote.addEventListener(
-			'click',
-			(evt) => void this.openDailyNote(this.selected, Keymap.isModEvent(evt) || 'tab'),
-		);
+		// In the sidebar, clicking the day already opens its note
+		if (!this.inSidebar) {
+			const openNote = header.createEl('a', {
+				cls: 'syncdev-source',
+				text: 'Open daily note',
+			});
+			openNote.addEventListener(
+				'click',
+				(evt) => void this.openDailyNote(this.selected, Keymap.isModEvent(evt) || 'tab'),
+			);
+		}
 
 		// Outside the re-rendered list, so focus survives the render after adding
 		this.addInput = createTaskComposer(header, panel, 'Add a task', (text) => {

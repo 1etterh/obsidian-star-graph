@@ -503,7 +503,7 @@ body.styled-scrollbars .syncdev-view ::-webkit-scrollbar-thumb {
 	margin-left: auto;
 }
 
-.syncdev-day-header .syncdev-column-add {
+.syncdev-day-header .syncdev-source + .syncdev-column-add {
 	margin-left: 0;
 }
 
