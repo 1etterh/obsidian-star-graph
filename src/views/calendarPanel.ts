@@ -1,5 +1,5 @@
 import { Component, Keymap, moment, PaneType, setIcon } from 'obsidian';
-import { DATE_FORMAT, findDailyNote, getDailyNoteConfig, getOrCreateDailyNote } from '../core/dailyNotes';
+import { DATE_FORMAT, dailyDateOf, findDailyNote, getDailyNoteConfig, getOrCreateDailyNote } from '../core/dailyNotes';
 import { filterTasks } from '../core/scope';
 import { sortTasks } from '../core/sort';
 import type SyncDevPlugin from '../main';
@@ -58,6 +58,32 @@ export class CalendarPanel extends Component {
 			this.plugin.index.on('updated', () => void this.render()),
 		);
 		void this.render();
+		if (this.inSidebar) {
+			this.registerEvent(this.plugin.app.workspace.on('file-open', () => this.followActiveNote()));
+			this.followActiveNote();
+		}
+	}
+
+	/** The day that gets the ring: in the sidebar the daily note being viewed, if any */
+	private ringDate(): string | undefined {
+		if (!this.inSidebar) return this.selected;
+		const { app, settings } = this.plugin;
+		const file = app.workspace.getActiveFile();
+		return file ? dailyDateOf(file, getDailyNoteConfig(app, settings)) : undefined;
+	}
+
+	/** Shows the tasks of the daily note being viewed; other files only drop the ring */
+	private followActiveNote(): void {
+		const date = this.ringDate();
+		if (date) this.select(date);
+		this.updateRing();
+	}
+
+	private updateRing(): void {
+		const ring = this.ringDate();
+		this.gridEl.querySelectorAll<HTMLElement>('.syncdev-cell').forEach((cell) => {
+			cell.toggleClass('is-selected', cell.dataset.date === ring);
+		});
 	}
 
 	private renderHeader(root: HTMLElement): void {
@@ -144,6 +170,7 @@ export class CalendarPanel extends Component {
 		}
 
 		const today = moment().format(DATE_FORMAT);
+		const ring = this.ringDate();
 		const day = this.month.clone().startOf('week');
 		for (let i = 0; i < GRID_DAYS; i++, day.add(1, 'day')) {
 			const date = day.format(DATE_FORMAT);
@@ -154,7 +181,7 @@ export class CalendarPanel extends Component {
 			const cell = grid.createDiv({ cls: 'syncdev-cell' });
 			cell.toggleClass('is-outside', !day.isSame(this.month, 'month'));
 			cell.toggleClass('is-today', date === today);
-			cell.toggleClass('is-selected', date === this.selected);
+			cell.toggleClass('is-selected', date === ring);
 			cell.createDiv({ cls: 'syncdev-cell-day', text: day.format('D') });
 
 			const counts = cell.createDiv({ cls: 'syncdev-cell-counts' });
@@ -201,9 +228,7 @@ export class CalendarPanel extends Component {
 			return;
 		}
 		// Same month: keep the grid so a following click can become a double click
-		this.gridEl.querySelectorAll<HTMLElement>('.syncdev-cell').forEach((cell) => {
-			cell.toggleClass('is-selected', cell.dataset.date === date);
-		});
+		this.updateRing();
 		void this.renderDay(this.groupByDate());
 	}
 
