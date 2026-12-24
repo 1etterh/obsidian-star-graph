@@ -5,7 +5,7 @@ import { newBlockId } from './blockId';
 import { DATE_FORMAT, dailyDateOf, getDailyNoteConfig } from './dailyNotes';
 import { withBlockId, withCreated } from './parser';
 import type { TaskIndex } from './taskIndex';
-import type { TaskWriter } from './taskWriter';
+import type { TaskEmbed, TaskWriter } from './taskWriter';
 
 /** How long a cut and its paste may be apart and still count as one move */
 const MOVE_WINDOW_MS = 10 * 60 * 1000;
@@ -168,15 +168,33 @@ export class CreatedStamper {
 			else ready.push({ task, move: moved ? this.leftDaily.get(task.text)?.shift() : undefined });
 		}
 
-		const todayIds: string[] = [];
-		const movedIds = new Map<string, { id: string; line: number }[]>();
+		const todayEmbeds: TaskEmbed[] = [];
+		const movedEmbeds = new Map<string, TaskEmbed[]>();
+		// Block ids by line, with the ones assigned below added
+		const tasks = new Map(this.index.tasksOf(file.path).map((t) => [t.line, t]));
+		const ids = new Map([...tasks.values()].map((t) => [t.line, t.blockId]));
+		const ancestorsOf = (task: Task): string[] => {
+			const found: string[] = [];
+			let line = task.parentLine;
+			while (line !== undefined) {
+				const id = ids.get(line);
+				if (id) found.push(id);
+				line = tasks.get(line)?.parentLine;
+			}
+			return found;
+		};
 		const change = ({ task, move }: Ready): string => {
 			let next = settings.addCreatedDate ? withCreated(task.raw, move?.date ?? today) : task.raw;
 			if (embed) {
 				next = withBlockId(next, newBlockId());
 				const id = /\^([A-Za-z0-9-]+)\s*$/.exec(next)?.[1];
-				if (id && move) push(movedIds, move.daily, { id, line: move.line });
-				else if (id) todayIds.push(id);
+				if (id) {
+					// Top down (see the sort of `ready`), so parents have their id by now
+					ids.set(task.line, id);
+					const ancestors = ancestorsOf(task);
+					if (move) push(movedEmbeds, move.daily, { id, line: move.line, ancestors });
+					else todayEmbeds.push({ id, line: task.line, ancestors });
+				}
 			}
 			return next;
 		};
@@ -186,6 +204,7 @@ export class CreatedStamper {
 			if (r.move) push(this.leftDaily, r.task.text, r.move);
 		};
 
+		ready.sort((a, b) => a.task.line - b.task.line);
 		if (ready.length > 0) {
 			// An open editor may hold unsaved typing, so write through it when there is one
 			const editor = editors[0];
@@ -205,8 +224,8 @@ export class CreatedStamper {
 				const skipped: Ready[] = [];
 				await this.app.vault.process(file, (data) => {
 					const lines = data.split('\n');
-					todayIds.length = 0;
-					movedIds.clear();
+					todayEmbeds.length = 0;
+					movedEmbeds.clear();
 					skipped.length = 0;
 					for (const r of ready) {
 						// Skip lines that changed since they were indexed
@@ -221,8 +240,8 @@ export class CreatedStamper {
 
 		if (waiting.size > 0) this.pending.set(file.path, waiting);
 		else this.pending.delete(file.path);
-		if (todayIds.length > 0) await this.writer.embedInDaily(file, todayIds);
-		for (const [path, embeds] of movedIds) {
+		if (todayEmbeds.length > 0) await this.writer.embedInDaily(file, todayEmbeds);
+		for (const [path, embeds] of movedEmbeds) {
 			const daily = this.app.vault.getFileByPath(path);
 			if (daily) await this.writer.embedAt(file, daily, embeds);
 		}
